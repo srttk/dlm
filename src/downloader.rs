@@ -67,6 +67,10 @@ pub async fn start_download(db: &Db, config: &Config, id: i64, url: &str) -> any
             Ok(())
         }
         Err(e) => {
+            if e.to_string() == "Interrupted" {
+                db.update_status(id, "pending").await?;
+                return Err(e);
+            }
             db.update_error(id, &e.to_string()).await?;
             Err(e)
         }
@@ -78,26 +82,47 @@ async fn run_yt_dlp(url: &str) -> anyhow::Result<()> {
         .arg(url)
         .spawn()?;
 
-    let status = child.wait().await?;
-
-    if status.success() {
-        Ok(())
-    } else {
-        anyhow::bail!("yt-dlp failed with status: {}", status)
+    tokio::select! {
+        status = child.wait() => {
+            let status = status?;
+            if status.success() {
+                Ok(())
+            } else {
+                if status.code() == Some(130) {
+                     return Err(anyhow::anyhow!("Interrupted"));
+                }
+                anyhow::bail!("yt-dlp failed with status: {}", status)
+            }
+        }
+        _ = tokio::signal::ctrl_c() => {
+            let _ = child.kill().await;
+            Err(anyhow::anyhow!("Interrupted"))
+        }
     }
 }
 
 async fn run_wget(url: &str) -> anyhow::Result<()> {
     let mut child = Command::new("wget")
+        .arg("--continue")
         .arg(url)
         .spawn()?;
 
-    let status = child.wait().await?;
-
-    if status.success() {
-        Ok(())
-    } else {
-        anyhow::bail!("wget failed with status: {}", status)
+    tokio::select! {
+        status = child.wait() => {
+            let status = status?;
+            if status.success() {
+                Ok(())
+            } else {
+                if status.code() == Some(130) {
+                     return Err(anyhow::anyhow!("Interrupted"));
+                }
+                anyhow::bail!("wget failed with status: {}", status)
+            }
+        }
+        _ = tokio::signal::ctrl_c() => {
+            let _ = child.kill().await;
+            Err(anyhow::anyhow!("Interrupted"))
+        }
     }
 }
 

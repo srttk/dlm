@@ -100,6 +100,9 @@ async fn main() -> anyhow::Result<()> {
                 println!("Starting download: {}", rec.url);
                 if let Err(e) = downloader::start_download(&database, &config, rec.id, &rec.url).await {
                     eprintln!("Failed to download {}: {}", rec.url, e);
+                    if e.to_string() == "Interrupted" {
+                        break;
+                    }
                 }
             }
         }
