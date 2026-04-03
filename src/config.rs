@@ -68,8 +68,8 @@ impl Config {
             if !global_path.exists() {
                 let default_content = r#"[video] // use yt-dlp tool for this sites
 youtube.com
-https://dailymotion.com
-www.facebook.com
+dailymotion.com
+facebook.com
 x.com
 instagram.com
 
@@ -80,6 +80,10 @@ somebadsite.com
 ssid
 pid
 utm_source
+list
+fbclid
+pp
+t
 "#;
                 let _ = fs::write(global_path, default_content);
             }
